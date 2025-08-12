@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#7c3aed">
+<title>Setup Progress Dashboard</title>
+<style>
+  :root{
+    --bg:#0f1222; --card:#171a2b; --muted:#a7b0c0; --text:#eef2ff;
+    --accent:#7c3aed; --accent2:#22d3ee; --good:#22c55e; --warn:#f59e0b; --bad:#ef4444; --border:#242842;
+  }
+  *{box-sizing:border-box}
+  body{ margin:0; font-family: system-ui, -apple-system, Segoe UI, Roboto, Inter, Helvetica, Arial, sans-serif;
+    background: radial-gradient(1000px 600px at 10% -10%, #1a1e35 0%, transparent 60%),
+                radial-gradient(900px 600px at 110% 10%, #1a1f3a 0%, transparent 60%),
+                var(--bg);
+    color:var(--text);
+  }
+  header{ padding:24px 16px; display:flex; gap:12px; align-items:center; justify-content:space-between; flex-wrap:wrap }
+  h1{font-size: clamp(1.4rem, 2vw + 1rem, 2rem); margin:0}
+  .sub{color:var(--muted); font-size:.95rem}
+  .container{max-width:1100px; margin:0 auto; padding:0 16px 40px}
+  .grid{ display:grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap:16px }
+  .card{ background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.00));
+    border:1px solid var(--border); border-radius:16px; padding:16px; box-shadow: 0 10px 30px rgba(0,0,0,.25) }
+  .row{display:flex; align-items:center; gap:12px; flex-wrap:wrap}
+  label{font-size:.9rem; color:var(--muted)}
+  input[type="number"], input[type="text"]{ background:#0c0f1f; border:1px solid #1f2442; color:var(--text);
+    padding:10px 12px; border-radius:10px; width:100% }
+  input[type="checkbox"]{transform: scale(1.2); accent-color: var(--accent)}
+  button{ background:linear-gradient(135deg, var(--accent), #5338df); color:white; border:none; padding:10px 14px; border-radius:12px; cursor:pointer; font-weight:600; box-shadow: 0 10px 20px rgba(124,58,237,.3) }
+  button.ghost{background:#10142a; border:1px solid #262a48; box-shadow:none}
+  button.alt{background:linear-gradient(135deg, var(--accent2), #2cb9d2); box-shadow: 0 10px 20px rgba(34,211,238,.25)}
+  button.small{padding:6px 10px; border-radius:10px; font-size:.9rem}
+  .pill{padding:6px 10px; border-radius:999px; border:1px solid #283055; background:#0d1126; color:var(--muted); font-size:.8rem}
+  progress{ width:100%; height:16px; border-radius:999px; overflow:hidden; -webkit-appearance:none; appearance:none }
+  progress::-webkit-progress-bar{ background:#0b0f1f }
+  progress::-webkit-progress-value{ background: linear-gradient(90deg, var(--accent), var(--accent2)) }
+  .kpi{font-size:1.6rem; font-weight:800}
+  .muted{color:var(--muted)}
+  .section-title{font-weight:800; letter-spacing:.4px; margin-top:2px}
+  .list{display:grid; gap:10px}
+  .check-row{display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 12px; border:1px solid var(--border); border-radius:12px; background:#0e1230}
+  .streak{font-weight:700; color:var(--good)}
+  .two-col{display:grid; grid-template-columns: 1fr 1fr; gap:10px}
+  .footnote{font-size:.85rem; color:var(--muted)}
+  .divider{height:1px; background: #222643; margin:12px 0}
+  .goal-item{display:grid; grid-template-columns: 1fr auto; gap:8px; align-items:center}
+  .right{ text-align:right }
+  .big-number{ font-size: clamp(1.6rem, 2vw + 1rem, 2.2rem); font-weight:900 }
+</style>
+</head>
+<body>
+  <header class="container">
+    <div>
+      <h1>Setup Progress Dashboard</h1>
+      <div class="sub">Install on Android: tap the ⋮ menu → “Install app”</div>
+    </div>
+    <div class="row">
+      <span class="pill" id="today"></span>
+      <button class="ghost small" id="installBtn" style="display:none">Install App</button>
+      <button class="ghost small" id="resetAllBtn" title="Reset everything (keeps your goals)">Reset Data</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="grid">
+      <!-- Savings Overview -->
+      <section class="card">
+        <div class="row" style="justify-content:space-between; align-items:flex-end;">
+          <div>
+            <div class="section-title">Savings Overview</div>
+            <div class="muted">Track total saved toward your dream setup</div>
+          </div>
+          <div class="row">
+            <button class="small" onclick="quickAdd(10)">+ $10</button>
+            <button class="small" onclick="quickAdd(20)">+ $20</button>
+            <button class="small" onclick="quickAdd(50)">+ $50</button>
+          </div>
+        </div>
+        <div class="divider"></div>
+        <div class="row" style="align-items:flex-end; gap:16px;">
+          <div style="flex:1">
+            <div class="muted">Total Saved</div>
+            <div class="big-number" id="totalSaved">$0</div>
+          </div>
+          <div style="flex:1">
+            <div class="muted">Total Goal</div>
+            <input type="number" id="totalGoalInput" min="0" step="50" placeholder="e.g., 1500">
+          </div>
+        </div>
+        <div style="margin:10px 0 4px" class="row">
+          <progress id="totalProgress" max="1" value="0"></progress>
+        </div>
+        <div class="row" style="justify-content:space-between">
+          <div class="muted">Progress: <span id="totalPct">0%</span></div>
+          <div class="muted">ETA: <span id="eta">—</span></div>
+        </div>
+        <div class="divider"></div>
+        <div class="two-col">
+          <div>
+            <label>Weekly Savings Target ($)</label>
+            <input type="number" id="weeklyTarget" min="0" step="5" placeholder="e.g., 150">
+          </div>
+          <div>
+            <label>Current Weekly Auto-Save</label>
+            <div class="row">
+              <button class="ghost small" onclick="nudgeWeekly(-10)">-10</button>
+              <div class="pill" id="weeklyLabel">$0 / wk</div>
+              <button class="ghost small" onclick="nudgeWeekly(10)">+10</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Goal Breakdown -->
+      <section class="card">
+        <div class="section-title">Goal Breakdown</div>
+        <div class="muted">Split your dream setup into parts (edit any amount)</div>
+        <div class="list" id="goalList"></div>
+        <div class="divider"></div>
+        <div class="row" style="justify-content:space-between">
+          <button class="small" onclick="addGoal()">+ Add Part</button>
+          <button class="small ghost" onclick="recalcTotalGoal()">Use parts as Total Goal</button>
+        </div>
+      </section>
+
+      <!-- Daily Checklist -->
+      <section class="card">
+        <div class="section-title">Daily Checklist</div>
+        <div class="muted">Tiny wins that keep momentum (auto-resets daily)</div>
+        <div id="checklist" class="list" style="margin-top:10px"></div>
+        <div class="divider"></div>
+        <div class="row" style="justify-content:space-between">
+          <div>Streak: <span class="streak" id="checklistStreak">0</span> days</div>
+          <button class="small ghost" onclick="toggleAllToday()">Toggle All for Today</button>
+        </div>
+        <div class="footnote">Light weeks on Week 3 & 7 — do half effort to avoid burnout.</div>
+      </section>
+
+      <!-- No Eating Out Streak / DoorDash -->
+      <section class="card">
+        <div class="section-title">Eating Out / Delivery Streak</div>
+        <div class="muted">Keep the streak alive — break it, reset honestly, start again.</div>
+        <div class="row" style="justify-content:space-between; margin-top:8px">
+          <div class="big-number" id="noEatOutStreak">0</div>
+          <div class="muted">days</div>
+        </div>
+        <div class="row" style="margin-top:10px">
+          <button class="alt small" onclick="addEatOutFreeDay()">+1 day</button>
+          <button class="ghost small" onclick="resetEatOutStreak()">Reset</button>
+        </div>
+        <div class="footnote">Tip: set a weekly fun-food budget ($40) so you still enjoy treats without derailing the plan.</div>
+      </section>
+
+      <!-- Cashflow Snapshot -->
+      <section class="card">
+        <div class="section-title">Weekly Money Snapshot</div>
+        <div class="muted">Make the numbers simple and obvious</div>
+        <div class="two-col" style="margin-top:8px">
+          <div>
+            <label>Pay (after tax) / week ($)</label>
+            <input type="number" id="payWeekly" min="0" step="10" placeholder="e.g., 700">
+          </div>
+          <div>
+            <label>Bills / week ($)</label>
+            <input type="number" id="billsWeekly" min="0" step="10" placeholder="e.g., 300">
+          </div>
+        </div>
+        <div class="row" style="margin-top:8px; justify-content:space-between">
+          <div>
+            <div class="muted">Leftover / week</div>
+            <div class="kpi" id="leftover">$0</div>
+          </div>
+          <div class="right">
+            <div class="muted">Suggested Auto-Save / week</div>
+            <div class="kpi" id="suggestedSave">$0</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Deposit History -->
+      <section class="card">
+        <div class="section-title">Deposit / Purchase Log</div>
+        <div class="muted">See the story of your progress</div>
+        <div class="row" style="margin-top:8px; gap:8px">
+          <input type="number" id="depositAmount" placeholder="Amount $" min="0" step="1" style="max-width:160px">
+          <input type="text" id="depositNote" placeholder="Note (optional)">
+          <button class="small" onclick="makeDeposit()">Add Deposit</button>
+        </div>
+        <div id="log" class="list" style="margin-top:10px; max-height:220px; overflow:auto"></div>
+      </section>
+    </div>
+  </main>
+
+<script>
+// PWA install prompt handling
+let deferredPrompt = null;
+window.addEventListener('beforeinstallprompt', (e)=>{
+  e.preventDefault();
+  deferredPrompt = e;
+  const btn = document.getElementById('installBtn');
+  btn.style.display = 'inline-block';
+  btn.addEventListener('click', async ()=>{
+    if(!deferredPrompt) return;
+    deferredPrompt.prompt();
+    const { outcome } = await deferredPrompt.userChoice;
+    deferredPrompt = null;
+    btn.style.display='none';
+  });
+});
+
+// Register Service Worker
+if('serviceWorker' in navigator){
+  window.addEventListener('load', ()=>{
+    navigator.serviceWorker.register('./service-worker.js');
+  });
+}
+
+const $ = (s)=>document.querySelector(s);
+const fmt = (n)=> "$" + (Number(n)||0).toLocaleString(undefined,{maximumFractionDigits:0});
+const todayStr = ()=> new Date().toLocaleDateString();
+
+const DEFAULT_STATE = {
+  totalSaved: 0,
+  totalGoal: 1800,
+  weeklyTarget: 150,
+  goals: [
+    {name:"PC Parts", amount: 900, saved:0},
+    {name:"Ultrawide Monitor", amount: 200, saved:0},
+    {name:"Desk / Chair", amount: 250, saved:0},
+    {name:"Decor / Lighting", amount: 100, saved:0}
+  ],
+  checklistItems: [
+    { key:"no_eating_out", label:"No Eating Out / No Delivery Today", done:false },
+    { key:"daily_cleaning", label:"Daily Cleaning (5–15 min)", done:false },
+    { key:"exercise", label:"Exercise/Movement (10+ min)", done:false },
+    { key:"setup_progress", label:"Setup Progress (1 small step)", done:false },
+    { key:"mood_check", label:"Mood Check-In", done:false }
+  ],
+  checklistLastDate: "",
+  checklistStreak: 0,
+  noEatOutStreak: 0,
+  payWeekly: 700,
+  billsWeekly: 300,
+  log: []
+};
+
+let state = loadState();
+
+function loadState(){
+  try{
+    const raw = localStorage.getItem("life_dashboard_state_v2");
+    if(!raw){ return {...DEFAULT_STATE}; }
+    const obj = JSON.parse(raw);
+    return {...DEFAULT_STATE, ...obj};
+  }catch(e){
+    return {...DEFAULT_STATE};
+  }
+}
+function saveState(){
+  localStorage.setItem("life_dashboard_state_v2", JSON.stringify(state));
+}
+
+function confetti(){
+  const burst = document.createElement('div');
+  burst.style.position='fixed'; burst.style.inset='0'; burst.style.pointerEvents='none'; burst.style.zIndex='9999';
+  for(let i=0;i<80;i++){
+    const s = document.createElement('div');
+    s.textContent = ['🎉','✨','🎊','💥','⭐','💫'][Math.floor(Math.random()*6)];
+    s.style.position='absolute';
+    s.style.left = Math.random()*100+'%';
+    s.style.top = '-10px';
+    s.style.fontSize = (16 + Math.random()*18)+'px';
+    s.style.transform = `rotate(${Math.random()*360}deg)`;
+    s.style.transition = 'transform 1.2s ease-out, top 1.2s ease-out, opacity 1.2s ease-out';
+    burst.appendChild(s);
+    requestAnimationFrame(()=>{
+      s.style.top = (80 + Math.random()*20)+'%';
+      s.style.opacity = '0';
+      s.style.transform += ' translateY(100px)';
+    });
+  }
+  document.body.appendChild(burst);
+  setTimeout(()=> burst.remove(), 1400);
+}
+
+function updateToday(){
+  $("#today").textContent = new Date().toLocaleString(undefined, { weekday:'long', month:'short', day:'numeric' });
+}
+
+function renderSavings(){
+  $("#totalSaved").textContent = fmt(state.totalSaved);
+  $("#totalGoalInput").value = state.totalGoal;
+  $("#weeklyTarget").value = state.weeklyTarget;
+  $("#weeklyLabel").textContent = fmt(state.weeklyTarget) + " / wk";
+
+  const pct = Math.min(1, state.totalSaved / Math.max(1, state.totalGoal));
+  $("#totalProgress").value = pct;
+  $("#totalPct").textContent = Math.round(pct*100) + "%";
+
+  const remaining = Math.max(0, state.totalGoal - state.totalSaved);
+  const perDay = (state.weeklyTarget || 0)/7;
+  if(perDay>0){
+    const days = Math.ceil(remaining / perDay);
+    const etaDate = new Date(Date.now() + days*24*3600*1000);
+    $("#eta").textContent = etaDate.toLocaleDateString();
+  } else {
+    $("#eta").textContent = "—";
+  }
+}
+
+function quickAdd(amount){
+  state.totalSaved += amount;
+  state.log.unshift({ts: new Date().toISOString(), type:'deposit', amount, note:`Quick add ${fmt(amount)}`});
+  saveState(); renderAll();
+  confetti();
+}
+
+function nudgeWeekly(delta){
+  state.weeklyTarget = Math.max(0, (state.weeklyTarget||0) + delta);
+  saveState(); renderSavings();
+}
+
+function renderGoals(){
+  const box = $("#goalList");
+  box.innerHTML = "";
+  state.goals.forEach((g, idx)=>{
+    const idAmount = `goal_amount_${idx}`;
+    const idName = `goal_name_${idx}`;
+    const idSaveBtn = `goal_save_btn_${idx}`;
+    const idSaved = `goal_saved_${idx}`;
+
+    const wrap = document.createElement('div');
+    wrap.className='goal-item';
+    wrap.innerHTML = `
+      <div class="row" style="flex:1; gap:8px; align-items:flex-end; width:100%">
+        <div style="flex:1">
+          <label>Name</label>
+          <input type="text" id="${idName}" value="${g.name}">
+        </div>
+        <div style="width:140px">
+          <label>Goal ($)</label>
+          <input type="number" id="${idAmount}" min="0" step="10" value="${g.amount}">
+        </div>
+      </div>
+      <div style="min-width:120px; text-align:right">
+        <div class="muted">Saved</div>
+        <div class="kpi" id="${idSaved}">${fmt(g.saved)}</div>
+        <button id="${idSaveBtn}" class="small ghost" title="Move $10 to this part">+ $10</button>
+      </div>
+    `;
+    box.appendChild(wrap);
+
+    const bar = document.createElement('progress');
+    bar.max = 1; bar.value = Math.min(1, g.saved/Math.max(1,g.amount));
+    bar.style.marginTop='8px';
+    bar.title = `${Math.round((g.saved/Math.max(1,g.amount))*100)}%`;
+    box.appendChild(bar);
+
+    wrap.querySelector('#'+idAmount).addEventListener('change', e=>{
+      g.amount = Number(e.target.value)||0; saveState(); renderSavings(); renderGoals();
+    });
+    wrap.querySelector('#'+idName).addEventListener('change', e=>{
+      g.name = e.target.value; saveState();
+    });
+    wrap.querySelector('#'+idSaveBtn).addEventListener('click', ()=>{
+      if(state.totalSaved >= 10){
+        g.saved += 10;
+        state.totalSaved -= 10;
+        state.log.unshift({ts:new Date().toISOString(), type:'allocate', amount:10, note:`Allocated to ${g.name}`});
+        saveState(); renderAll();
+        confetti();
+      } else {
+        alert("Not enough in Total Saved to allocate $10. Add to savings first.");
+      }
+    });
+  });
+}
+
+function addGoal(){
+  state.goals.push({name:"New Part", amount:100, saved:0});
+  saveState(); renderGoals();
+}
+
+function recalcTotalGoal(){
+  const sum = state.goals.reduce((a,b)=> a + (Number(b.amount)||0), 0);
+  state.totalGoal = sum;
+  saveState(); renderAll();
+}
+
+function renderChecklist(){
+  if(state.checklistLastDate !== todayStr()){
+    if(state.checklistLastDate){
+      const allDone = state.checklistItems.every(i=> i.done);
+      state.checklistStreak = allDone ? (state.checklistStreak+1) : 0;
+    }
+    state.checklistItems.forEach(i=> i.done=false);
+    state.checklistLastDate = todayStr();
+    saveState();
+  }
+
+  const box = $("#checklist");
+  box.innerHTML = "";
+  state.checklistItems.forEach((item)=>{
+    const row = document.createElement('div');
+    row.className = 'check-row';
+    row.innerHTML = `<div class="row" style="gap:10px"><input type="checkbox" ${item.done?'checked':''} id="${item.key}"><div>${item.label}</div></div>`;
+    box.appendChild(row);
+    row.querySelector('input').addEventListener('change', e=>{
+      item.done = e.target.checked;
+      saveState(); renderChecklist();
+      if(state.checklistItems.every(i=> i.done)) confetti();
+    });
+  });
+  $("#checklistStreak").textContent = state.checklistStreak;
+}
+
+function toggleAllToday(){
+  const allDone = state.checklistItems.every(i=> i.done);
+  state.checklistItems.forEach(i=> i.done = !allDone);
+  saveState(); renderChecklist();
+  if(!allDone) confetti();
+}
+
+function addEatOutFreeDay(){
+  state.noEatOutStreak += 1; saveState(); renderStreak(); confetti();
+}
+function resetEatOutStreak(){
+  if(confirm("Reset Eating-Out streak?")){ state.noEatOutStreak = 0; saveState(); renderStreak(); }
+}
+function renderStreak(){ $("#noEatOutStreak").textContent = state.noEatOutStreak; }
+
+function calcMoney(){
+  const pay = Number(state.payWeekly)||0;
+  const bills = Number(state.billsWeekly)||0;
+  const leftover = Math.max(0, pay - bills);
+  const suggested = Math.max(0, Math.round(leftover * 0.6 / 10) * 10);
+  $("#leftover").textContent = fmt(leftover);
+  $("#suggestedSave").textContent = fmt(suggested);
+}
+
+function renderMoneyInputs(){
+  $("#payWeekly").value = state.payWeekly;
+  $("#billsWeekly").value = state.billsWeekly;
+  calcMoney();
+}
+
+$("#payWeekly").addEventListener('change', e=>{ state.payWeekly = Number(e.target.value)||0; saveState(); calcMoney(); });
+$("#billsWeekly").addEventListener('change', e=>{ state.billsWeekly = Number(e.target.value)||0; saveState(); calcMoney(); });
+
+function makeDeposit(){
+  const amt = Number($("#depositAmount").value)||0;
+  const note = $("#depositNote").value.trim();
+  if(amt<=0) return;
+  state.totalSaved += amt;
+  state.log.unshift({ts: new Date().toISOString(), type:'deposit', amount:amt, note});
+  $("#depositAmount").value=""; $("#depositNote").value="";
+  saveState(); renderAll(); confetti();
+}
+
+function renderLog(){
+  const box = $("#log"); box.innerHTML="";
+  if(!state.log.length){ box.innerHTML = '<div class="muted">No entries yet.</div>'; return; }
+  state.log.slice(0,100).forEach(entry=>{
+    const d = new Date(entry.ts);
+    const row = document.createElement('div');
+    row.className='check-row';
+    const note = entry.note ? ` — <span class="muted">${entry.note}</span>` : '';
+    row.innerHTML = `<div>${d.toLocaleDateString()} • <strong>${entry.type}</strong> • ${fmt(entry.amount)}${note}</div>`;
+    box.appendChild(row);
+  });
+}
+
+$("#totalGoalInput").addEventListener('change', e=>{ state.totalGoal = Number(e.target.value)||0; saveState(); renderSavings(); });
+$("#weeklyTarget").addEventListener('change', e=>{ state.weeklyTarget = Number(e.target.value)||0; saveState(); renderSavings(); });
+$("#resetAllBtn").addEventListener('click', ()=>{
+  if(confirm("Reset all saved data? (Goals remain; progress & streaks reset)")){
+    const keepGoals = state.goals;
+    state = {...DEFAULT_STATE, goals: keepGoals};
+    saveState(); renderAll();
+  }
+});
+
+function renderAll(){
+  $("#today").textContent = new Date().toLocaleString(undefined, { weekday:'long', month:'short', day:'numeric' });
+  renderSavings(); renderGoals(); renderChecklist(); renderStreak(); renderMoneyInputs(); renderLog();
+}
+renderAll();
+</script>
+</body>
+</html>
